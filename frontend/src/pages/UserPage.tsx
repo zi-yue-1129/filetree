@@ -14,6 +14,8 @@ import { BatchActionBar } from '../components/dashboard/BatchActionBar';
 import { useUserDashboard } from '../hooks/useUserDashboard';
 import { useSelection } from '../hooks/useSelection';
 import { useStableCallback } from '../hooks/useStableCallback';
+import { FileSortControl } from '../components/user-page/FileSortControl';
+import { sortFiles, type FileSortOrder } from '../utils/fileSort';
 import { UserPageHeader } from '../components/user-page/UserPageHeader';
 import { UserPageToolbar } from '../components/user-page/UserPageToolbar';
 import { BreadcrumbsBar } from '../components/user-page/BreadcrumbsBar';
@@ -82,6 +84,7 @@ const UserPageView: React.FC<UserPageProps> = ({
   const [isPacking, setIsPacking] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [activeTab, setActiveTab] = useState<'files' | 'urls'>('files');
+  const [fileSortOrder, setFileSortOrder] = useState<FileSortOrder>('name-asc');
   const [activeFileFolderId, setActiveFileFolderId] = useState<string | null>(null);
   const [activeUrlFolderId, setActiveUrlFolderId] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,9 +106,10 @@ const UserPageView: React.FC<UserPageProps> = ({
   }, []);
 
   const filteredFiles = useMemo(() => {
-    if (activeFileFolderId === null) return dashboardData.files || [];
-    return (dashboardData.files || []).filter(f => f.folder_id === activeFileFolderId);
-  }, [dashboardData.files, activeFileFolderId]);
+    const files = dashboardData.files ?? [];
+    const visibleFiles = activeFileFolderId === null ? files : files.filter(f => f.folder_id === activeFileFolderId);
+    return sortFiles(visibleFiles, fileSortOrder);
+  }, [dashboardData.files, activeFileFolderId, fileSortOrder]);
 
   const filteredUrls = useMemo(() => {
     if (activeUrlFolderId === null) return dashboardData.urls || [];
@@ -836,6 +840,7 @@ const UserPageView: React.FC<UserPageProps> = ({
           onLogout={handleLogout}
           onShowAuth={() => setShowAuthModal(true)}
           onShowSettings={() => setShowSettingsModal(true)}
+          fileSortControl={activeTab === 'files' ? <FileSortControl value={fileSortOrder} onChange={setFileSortOrder} /> : null}
         />
       ) : (
         <MobileUserChrome
@@ -844,6 +849,7 @@ const UserPageView: React.FC<UserPageProps> = ({
           isAuthenticated={isAuthenticated}
           onLockClick={handleLockClick}
           onShowSettings={() => setShowSettingsModal(true)}
+          fileSortControl={activeTab === 'files' ? <FileSortControl value={fileSortOrder} onChange={setFileSortOrder} /> : null}
           onToggleSidebar={onToggleSidebar}
           onToggleDirectory={onToggleDirectory}
           breadcrumbs={activeTab === 'files' ? fileBreadcrumbs : urlBreadcrumbs}

@@ -14,6 +14,9 @@ import { FolderItem } from './FolderItem';
 import { MobileTopSpacer } from '../user-page/MobileTopSpacer';
 import { DASHBOARD_SCROLLER_ATTRIBUTE } from '../../hooks/useHideOnScroll';
 
+// Keep row-local state tied to the filename when the order changes.
+const fileKey = (_index: number, file: FileItemData) => file.name;
+
 // Stable Virtuoso List components to prevent remounting on re-render
 const GridListContainer = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ style, children, ...props }, ref) => (
@@ -389,6 +392,7 @@ export const FileView: React.FC<FileViewProps> = ({
               <VirtuosoGrid
                 style={{ flex: 1, minHeight: 0 }}
                 data={files}
+                computeItemKey={fileKey}
                 totalCount={files.length}
                 overscan={200}
                 initialItemCount={Math.min(files.length, INITIAL_RENDERED_FILES)}
@@ -400,6 +404,7 @@ export const FileView: React.FC<FileViewProps> = ({
                 <Virtuoso
                 style={{ flex: 1, minHeight: 0 }}
                 data={files}
+                computeItemKey={fileKey}
                 totalCount={files.length}
                 overscan={200}
                 initialItemCount={Math.min(files.length, INITIAL_RENDERED_FILES)}

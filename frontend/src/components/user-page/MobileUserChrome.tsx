@@ -21,6 +21,7 @@ interface MobileUserChromeProps {
   onLockClick: () => void;
   /** Open the user settings dialog. */
   onShowSettings: () => void;
+  fileSortControl?: React.ReactNode;
   /** Toggle the left navigation drawer. */
   onToggleSidebar: () => void;
   /** Toggle the right directory drawer. */
@@ -38,7 +39,7 @@ const ANIMATED = 'transition-[transform,opacity,visibility] duration-200 ease-ou
 
 /**
  * Phone user-page chrome overlaid on the scroll pane:
- * - floating button row (menu, lock, settings, directory), always at the top;
+ * - floating button row (menu, lock, optional file sort, settings, directory), always at the top;
  * - user name, which leaves with the content (scroll-linked transform);
  * - breadcrumb row, following the name up to the button row, hidden while
  *   scrolling down and shown again when scrolling up.
@@ -55,6 +56,7 @@ export const MobileUserChrome: React.FC<MobileUserChromeProps> = ({
   isAuthenticated,
   onLockClick,
   onShowSettings,
+  fileSortControl,
   onToggleSidebar,
   onToggleDirectory,
   breadcrumbs,
@@ -90,6 +92,7 @@ export const MobileUserChrome: React.FC<MobileUserChromeProps> = ({
               >
                 {isAuthenticated ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
               </button>
+              {fileSortControl}
               <button type="button" onClick={onShowSettings} aria-label="使用者設定" className={FLOATING_BUTTON_CLASS}>
                 <Settings className="w-4 h-4" />
               </button>

@@ -163,6 +163,47 @@ async function checkDirectoryFirstNavigation(page: Page, baseUrl: string): Promi
   check(hitInsideMain, 'a tap in the page centre must reach the dashboard');
 }
 
+/** Verify sorting changes the displayed file order, not just the selected value. */
+async function checkFileSorting(page: Page, baseUrl: string, mobile: boolean): Promise<void> {
+  const routePattern = '**/api/user/sortfixture';
+  const files = [
+    { name: 'file10.txt', size: 0, size_bytes: 7, created: '2026-04-02 09:00:00', remaining_days: 9 },
+    { name: 'file2.txt', size: 0, size_bytes: 9, created: '2026-04-03 09:00:00', remaining_days: 9 },
+    { name: 'alpha.txt', size: 0, size_bytes: 8, created: '2026-04-01 09:00:00', remaining_days: 9 },
+  ];
+  await page.route(routePattern, (route) => route.fulfill({
+    json: { user: { username: 'sortfixture', is_locked: false }, usage: 0, files, urls: [], folders: [] },
+  }));
+  try {
+    await page.goto(`${baseUrl}/sortfixture`);
+    const sort = page.getByRole('combobox', { name: '檔案排序' });
+    await sort.waitFor();
+    const sortBox = await sort.boundingBox();
+    const settingsBox = await page.getByRole('button', { name: '使用者設定' }).boundingBox();
+    check(!!sortBox && !!settingsBox && Math.abs(sortBox.y - settingsBox.y) <= 4
+      && settingsBox.x - (sortBox.x + sortBox.width) >= -1 && settingsBox.x - (sortBox.x + sortBox.width) <= 16,
+    'the sort control must be immediately next to the settings button');
+    check(!mobile || (sortBox.width >= 44 && sortBox.height >= 44), 'phone sort target must be at least 44×44');
+    const expected = [
+      ['name-asc', ['alpha.txt', 'file2.txt', 'file10.txt']],
+      ['name-desc', ['file10.txt', 'file2.txt', 'alpha.txt']],
+      ['date-desc', ['file2.txt', 'file10.txt', 'alpha.txt']],
+      ['date-asc', ['alpha.txt', 'file10.txt', 'file2.txt']],
+      ['size-desc', ['file2.txt', 'alpha.txt', 'file10.txt']],
+      ['size-asc', ['file10.txt', 'alpha.txt', 'file2.txt']],
+    ] as const;
+    for (const [value, order] of expected) {
+      await sort.selectOption(value);
+      await page.waitForFunction((names) => {
+        const cards = Array.from(document.querySelectorAll('.file-item[data-id^="file:"]'));
+        return cards.map((card) => card.getAttribute('data-id')).join('|') === names.map((name) => `file:${name}`).join('|');
+      }, order);
+    }
+  } finally {
+    await page.unroute(routePattern);
+  }
+}
+
 /**
  * Dashboard: folder navigation, selection, rename, QR dialog.
  *
@@ -255,7 +296,7 @@ async function checkDashboard(page: Page, baseUrl: string, mobile: boolean, sess
 }
 
 /** Labels of the floating top-row buttons of the phone user page, in visual order. */
-const MOBILE_TOP_ROW_LABELS: RegExp[] = [/^功能選單$/, /^(鎖定頁面|解鎖頁面)$/, /^使用者設定$/, /^目錄$/];
+const MOBILE_TOP_ROW_LABELS: RegExp[] = [/^功能選單$/, /^(鎖定頁面|解鎖頁面)$/, /^檔案排序$/, /^使用者設定$/, /^目錄$/];
 
 /** Where an element is and whether a user can see and tap it. */
 interface UserVisibility {
@@ -439,7 +480,7 @@ async function checkMobileUserPageLayout(page: Page, baseUrl: string): Promise<v
   // 1. Scroll-top: button order, no brand bar, name then breadcrumb below the row.
   const topRow = page.locator('[data-testid="mobile-top-row"]');
   check((await topRow.count()) === 1, 'the phone user page must have one floating top button row');
-  const rowButtons = topRow.locator('button');
+  const rowButtons = topRow.locator('button, select');
   const labels: string[] = [];
   const lefts: number[] = [];
   for (let index = 0; index < (await rowButtons.count()); index += 1) {
@@ -449,7 +490,7 @@ async function checkMobileUserPageLayout(page: Page, baseUrl: string): Promise<v
     lefts.push((await button.boundingBox())?.x ?? Number.NaN);
   }
   check(labels.length === MOBILE_TOP_ROW_LABELS.length && MOBILE_TOP_ROW_LABELS.every((pattern, index) => pattern.test(labels[index])),
-    `top row buttons must be menu, lock, settings, directory; got ${JSON.stringify(labels)}`);
+    `top row controls must be menu, lock, sort, settings, directory; got ${JSON.stringify(labels)}`);
   check(lefts.every((left, index) => index === 0 || left > lefts[index - 1]), `top row buttons must be left-to-right, x=${lefts.join(',')}`);
   const visibleBrand = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
     .filter((element) => element.children.length === 0 && element.textContent?.trim() === 'FileNexus')
@@ -890,6 +931,7 @@ async function main(): Promise<void> {
         await checkLanding(page, stack.baseUrl, workDir);
         await checkNoBrandFooter(page);
         if (effects === 'plain') await checkPlainMode(page, requestedUrls);
+        if (effects === 'full') await checkFileSorting(page, stack.baseUrl, mobile);
         await checkDashboard(page, stack.baseUrl, mobile, session);
         if (mobile) await checkMobileUserPageLayout(page, stack.baseUrl);
         if (mobile) await checkCardMenuButtons(page, stack.baseUrl);
