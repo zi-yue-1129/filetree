@@ -22,7 +22,7 @@ export function FileSortControl({ value, onChange }: FileSortControlProps) {
       <ArrowDownUp className="h-4 w-4 pointer-events-none" aria-hidden="true" />
       <select
         aria-label="檔案排序"
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        className="absolute -inset-px size-[calc(100%+2px)] cursor-pointer opacity-0"
         value={value}
         onChange={(event) => {
           const next = FILE_SORT_OPTIONS.find((option) => option.value === event.currentTarget.value);
