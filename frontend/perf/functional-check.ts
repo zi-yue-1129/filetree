@@ -185,37 +185,44 @@ async function checkFileSorting(page: Page, baseUrl: string, mobile: boolean): P
     'the sort control must be immediately next to the settings button');
     check(!mobile || (sortBox.width >= 44 && sortBox.height >= 44), 'phone sort target must be at least 44×44');
     const expected = [
-      ['名稱：升冪', ['alpha.txt', 'file2.txt', 'file10.txt']],
-      ['名稱：降冪', ['file10.txt', 'file2.txt', 'alpha.txt']],
-      ['上傳日期：新到舊', ['file2.txt', 'file10.txt', 'alpha.txt']],
-      ['上傳日期：舊到新', ['alpha.txt', 'file10.txt', 'file2.txt']],
-      ['檔案大小：大到小', ['file2.txt', 'alpha.txt', 'file10.txt']],
-      ['檔案大小：小到大', ['file10.txt', 'alpha.txt', 'file2.txt']],
+      ['名稱', 'A → Z', ['alpha.txt', 'file2.txt', 'file10.txt']],
+      [null, 'Z → A', ['file10.txt', 'file2.txt', 'alpha.txt']],
+      ['上傳日期', '新到舊', ['file2.txt', 'file10.txt', 'alpha.txt']],
+      [null, '舊到新', ['alpha.txt', 'file10.txt', 'file2.txt']],
+      ['檔案大小', '小到大', ['file10.txt', 'alpha.txt', 'file2.txt']],
+      [null, '大到小', ['file2.txt', 'alpha.txt', 'file10.txt']],
     ] as const;
     await sort.focus();
     await page.keyboard.press('Enter');
     const menu = page.getByRole('dialog', { name: '檔案排序' });
     await menu.waitFor();
-    check(await menu.getByRole('button', { name: expected[0][0] }).getAttribute('aria-pressed') === 'true',
-      'the current sort order must be marked as selected');
+    const fields = menu.getByRole('group', { name: '排序依據' });
+    const direction = menu.getByRole('button', { name: '切換排序方向', exact: true });
+    check(await fields.getByRole('button').count() === 3 && await menu.getByRole('button').count() === 4,
+      'the menu must have three field choices and only one direction toggle');
     if (mobile) {
       for (const button of await menu.getByRole('button').all()) {
         const box = await button.boundingBox();
-        check(!!box && box.height >= 44, 'every mobile sort option must be at least 44px tall');
+        check(!!box && box.height >= 44, 'every mobile sort control must be at least 44px tall');
       }
     }
-    await page.keyboard.press('Escape');
-    await menu.waitFor({ state: 'detached' });
-    check(await sort.evaluate((button) => button === document.activeElement), 'Escape restores focus to the sort trigger');
-    for (const [label, order] of expected) {
-      await sort.click();
-      await menu.getByRole('button', { name: label }).click();
-      await menu.waitFor({ state: 'detached' });
+    for (const [field, label, order] of expected) {
+      if (field) {
+        const option = fields.getByRole('button', { name: field, exact: true });
+        await option.click();
+        check(await option.getAttribute('aria-pressed') === 'true', 'the active sort field must be marked');
+      } else {
+        await direction.click();
+      }
+      await direction.getByText(label, { exact: true }).waitFor();
       await page.waitForFunction((names) => {
         const cards = Array.from(document.querySelectorAll('.file-item[data-id^="file:"]'));
         return cards.map((card) => card.getAttribute('data-id')).join('|') === names.map((name) => `file:${name}`).join('|');
       }, order);
     }
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    check(await sort.evaluate((button) => button === document.activeElement), 'Escape restores focus to the sort trigger');
   } finally {
     await page.unroute(routePattern);
   }

@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDownUp, CalendarDays, Check, HardDrive, Type } from 'lucide-react';
+import { ArrowDownUp, ArrowUp, CalendarDays, Check, HardDrive, Type } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { FILE_SORT_OPTIONS, type FileSortOrder } from '../../utils/fileSort';
+import type { FileSortOrder } from '../../utils/fileSort';
 import { FLOATING_BUTTON_CLASS } from './mobileChromeLayout';
 
 interface FileSortControlProps {
@@ -10,15 +10,18 @@ interface FileSortControlProps {
   onChange: (value: FileSortOrder) => void;
 }
 
-const GROUPS = [
-  { label: '名稱', icon: Type, choices: [['name-asc', 'A → Z'], ['name-desc', 'Z → A']] },
-  { label: '上傳日期', icon: CalendarDays, choices: [['date-desc', '新到舊'], ['date-asc', '舊到新']] },
-  { label: '檔案大小', icon: HardDrive, choices: [['size-desc', '大到小'], ['size-asc', '小到大']] },
+const FIELDS = [
+  { id: 'name', label: '名稱', icon: Type, direction: { asc: 'A → Z', desc: 'Z → A' } },
+  { id: 'date', label: '上傳日期', icon: CalendarDays, direction: { asc: '舊到新', desc: '新到舊' } },
+  { id: 'size', label: '檔案大小', icon: HardDrive, direction: { asc: '小到大', desc: '大到小' } },
 ] as const;
 
 export function FileSortControl({ value, onChange }: FileSortControlProps) {
   const popupId = useId();
   const headingId = useId();
+  const directionId = useId();
+  const field = FIELDS.find(({ id }) => value.startsWith(id)) ?? FIELDS[0];
+  const direction = value.endsWith('-desc') ? 'desc' : 'asc';
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -104,43 +107,44 @@ export function FileSortControl({ value, onChange }: FileSortControlProps) {
             <ArrowDownUp className="size-4 text-cyan-700 dark:text-cyan-300" aria-hidden="true" />
             <h2 id={headingId} className="text-sm font-semibold tracking-wide">檔案排序</h2>
           </div>
-          <div className="mt-2.5 space-y-2.5">
-            {GROUPS.map(({ label, icon: Icon, choices }) => (
-              <div key={label} role="group" aria-label={label}>
-                <div className="mb-1 flex items-center gap-1.5 px-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  <Icon className="size-3.5" aria-hidden="true" />
-                  {label}
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  {choices.map(([order, chipLabel]) => {
-                    const selected = order === value;
-                    const accessibleLabel = FILE_SORT_OPTIONS.find((option) => option.value === order)?.label;
-                    return (
-                      <button
-                        key={order}
-                        type="button"
-                        aria-label={accessibleLabel}
-                        aria-pressed={selected}
-                        onClick={() => {
-                          onChange(order);
-                          setOpen(false);
-                          trigger.current?.focus({ preventScroll: true });
-                        }}
-                        className={cn(
-                          'flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-500 lg:min-h-9',
-                          selected
-                            ? 'border-cyan-700/20 bg-cyan-50 text-cyan-800 dark:border-cyan-300/30 dark:bg-cyan-400/12 dark:text-cyan-200'
-                            : 'border-transparent bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10',
-                        )}
-                      >
-                        {selected && <Check className="size-3.5" aria-hidden="true" />}
-                        {chipLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+          <div role="group" aria-label="排序依據" className="mt-2 space-y-0.5">
+            {FIELDS.map(({ id, label, icon: Icon }) => {
+              const selected = id === field.id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onChange(`${id}-${direction}`)}
+                  className={cn(
+                    'flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-500 lg:min-h-9',
+                    selected
+                      ? 'border-cyan-700/20 bg-cyan-50 text-cyan-800 dark:border-cyan-300/30 dark:bg-cyan-400/12 dark:text-cyan-200'
+                      : 'border-transparent text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10',
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  <span className="flex-1">{label}</span>
+                  {selected && <Check className="size-4" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 border-t border-slate-100 pt-2 dark:border-white/8">
+            <button
+              type="button"
+              aria-label="切換排序方向"
+              aria-describedby={directionId}
+              onClick={() => onChange(`${field.id}-${direction === 'asc' ? 'desc' : 'asc'}`)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-500 lg:min-h-9 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              <span className="flex-1">排序方向</span>
+              <span id={directionId} aria-live="polite">{field.direction[direction]}</span>
+              <ArrowUp
+                className={cn('size-3.5 text-cyan-700 transition-transform motion-reduce:transition-none dark:text-cyan-300', direction === 'desc' && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>,
         document.body,
